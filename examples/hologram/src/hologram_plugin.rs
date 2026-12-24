@@ -23,6 +23,7 @@ use mcrs_minecraft_engine_entity_data::{
     ShownItem, TextShadow, Translation,
 };
 use mcrs_minecraft_engine_entity_motion::still_body;
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_item_use::ItemUseSet;
 use mcrs_minecraft_engine_player::PoseSystems;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -46,6 +47,7 @@ use mcrs_minecraft_text::{IntoText, NamedColor};
 use crate::clicks::{
     answer_click, cancel_bow, draw_bow, log_use, pet_statue, protect_the_stage, release_bow, tire,
 };
+use crate::turret::{burst, disarm, fire, spare_the_players};
 
 const SECOND: u32 = 20;
 const TEXT_LIFETIME_SECONDS: u32 = 60;
@@ -84,13 +86,18 @@ impl Plugin for DimensionHologramPlugin {
             .add_observer(cancel_bow)
             .add_observer(pet_statue)
             .add_observer(log_use)
+            .add_observer(spare_the_players)
+            .add_observer(burst)
+            .add_observer(disarm)
             .add_systems(
                 FixedUpdate,
                 (
                     spawn_holograms.run_if(run_once),
-                    (age, count_seconds, pulse_block)
+                    (age, count_seconds, pulse_block, fire)
                         .chain()
-                        .run_if(a_second_passed),
+                        .run_if(a_second_passed)
+                        // The motion pass writes the bodies that `fire` reads.
+                        .before(MotionPass),
                 )
                     .in_set(TickSet::Simulate),
             )

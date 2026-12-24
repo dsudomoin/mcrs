@@ -20,6 +20,7 @@ pub use entity_motion_replication_plugin::MotionPublish;
 pub use entity_target::EntityTarget;
 pub use entity_target::EntityTargets;
 pub use network_ids::NetworkIds;
+pub use network_ids::network_id;
 pub use publish_equipment::EquipmentReplicationPlugin;
 pub use published_tile::PublishedTile;
 pub use spawn_order::SpawnOrder;
