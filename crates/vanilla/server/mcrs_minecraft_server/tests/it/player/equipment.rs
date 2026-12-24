@@ -8,6 +8,7 @@ use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::kind::ArmorStand;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::Equipment;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -16,7 +17,9 @@ use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEquipment;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundAddEntity, ClientboundSetEquipment,
+};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -53,6 +56,13 @@ fn sent(packets: &[PacketPayload]) -> Sent {
     decoded::<ClientboundSetEquipment>(packets)
         .into_iter()
         .map(|packet| (packet.entity_id.0, packet.slots))
+        .collect()
+}
+
+fn added(packets: &[PacketPayload]) -> Vec<(i32, EntityType)> {
+    decoded::<ClientboundAddEntity>(packets)
+        .into_iter()
+        .map(|packet| (packet.id.0, packet.kind))
         .collect()
 }
 
@@ -138,6 +148,42 @@ fn pld_eqp_003_004_viewers_see_the_equipment_of_a_player_and_of_a_plugin_entity(
     ];
     expected.sort_unstable_by_key(|(id, _)| *id);
     assert_eq!(late, expected, "PLD-EQP-003: a later viewer");
+}
+
+#[test]
+fn pld_eqp_003_008_viewers_see_the_bow_that_a_plugin_gives_to_a_skeleton() {
+    let mut server = start_swing_server(&[("minecraft:overworld", "minecraft:overworld")]);
+    let pair = join_pair(&mut server);
+    let viewers = [pair.alice, pair.bob];
+    run(
+        &mut server,
+        pair.alice,
+        "summon minecraft:skeleton 4 64 4 {}",
+    );
+    let packets = step_and_collect(&mut server, &viewers, 3);
+    let skeleton = mob_entities(&mut server).remove(0);
+    assert_eq!(skeleton.entity_type, EntityType::Skeleton);
+    let id = skeleton.id.0 as i32;
+    for packets in &packets {
+        assert_eq!(added(packets), [(id, EntityType::Skeleton)]);
+        assert_eq!(sent(packets), [], "TRK-DATA-013: its hands are empty");
+    }
+
+    let bow = saved_stack(&test_item_table(), r#"{id:"minecraft:bow"}"#);
+    let world = server.world();
+    world
+        .commands()
+        .entity(skeleton.entity)
+        .set_equipment_slot(EquipmentSlot::MainHand, Some(bow.as_template().clone()));
+    world.flush();
+    let armed = [(id, vec![(EquipmentSlot::MainHand, wire(&bow))])];
+    for packets in step_and_collect(&mut server, &viewers, 3) {
+        assert_eq!(sent(&packets), armed, "PLD-EQP-008: the change, once");
+    }
+
+    let (_, packets) = server.join(Uuid::from_u128(303), "Charlie");
+    assert!(added(&packets).contains(&(id, EntityType::Skeleton)));
+    assert_eq!(sent(&packets), armed, "PLD-EQP-003: a later viewer");
 }
 
 #[test]
