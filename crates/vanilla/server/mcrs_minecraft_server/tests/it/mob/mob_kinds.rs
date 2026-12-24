@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use bevy_app::App;
@@ -8,11 +9,12 @@ use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::{AiRules, GoalWorld, MobAi, PlayerRows, Turn};
-use mcrs_minecraft_mob_view::{Intents, PathIntent};
+use mcrs_minecraft_mob_view::{Intents, PathIntent, PathOrder, PathTarget};
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_voxel::BlockPos;
 
 use crate::command::commands::load_stone_column_at;
 use crate::mob::mob_ai::{run, start_with};
@@ -43,13 +45,16 @@ const LAND_MOBS: [(EntityType, f32); 12] = [
 
 #[derive(Clone, Default)]
 struct Walker {
-    target: Option<DVec3>,
+    target: Option<BlockPos>,
 }
 
 impl MobAi for Walker {
-    fn rules(&self) -> &'static AiRules {
-        &AiRules {
-            idle_reset_range: 0.0,
+    fn rules(&self) -> &AiRules {
+        const {
+            &AiRules {
+                idle_reset_range: 0.0,
+                path_costs: Cow::Borrowed(&[]),
+            }
         }
     }
 
@@ -59,13 +64,16 @@ impl MobAi for Walker {
         P: PlayerRows + ?Sized,
     {
         let start = turn.view.position;
-        let target = *self
-            .target
-            .get_or_insert(DVec3::new(start.x, FLOOR, start.z + WALK));
-        intents.path = Some(PathIntent::Walk {
-            target,
+        let target =
+            *self
+                .target
+                .get_or_insert(BlockPos::from(DVec3::new(start.x, FLOOR, start.z + WALK)));
+        intents.path = Some(PathIntent::Navigate(PathOrder {
+            target: PathTarget::Block(target),
+            reach: 0,
+            length: None,
             speed_modifier: 1.0,
-        });
+        }));
     }
 }
 

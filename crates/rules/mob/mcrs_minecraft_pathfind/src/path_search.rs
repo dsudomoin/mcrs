@@ -1,6 +1,7 @@
 use crate::GroundEvaluator;
 use crate::targets;
 use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_path::Node;
 use mcrs_minecraft_path::Path;
 use mcrs_minecraft_path::PathStatus;
 use mcrs_voxel::BlockPos;
@@ -124,6 +125,17 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         }
     }
 
+    fn partial_status(&self) -> PathStatus {
+        let scratch = &self.evaluator.scratch;
+        let length = self.limits.length;
+        let left_out = |node: &Node| !node.closed && node.walked >= length;
+        if length <= 0.0 || !scratch.open.is_empty() || scratch.nodes.iter().any(left_out) {
+            PathStatus::SearchLimit
+        } else {
+            PathStatus::NoWay
+        }
+    }
+
     pub fn write_path<'p>(&self, path: &'p mut Path) -> Option<&'p Path> {
         path.clear();
         if self.status != SearchStatus::Complete {
@@ -143,7 +155,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         path.status = if target.reached {
             PathStatus::Reached
         } else {
-            PathStatus::Partial
+            self.partial_status()
         };
         Some(path)
     }
