@@ -9,12 +9,13 @@ use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_mob_ai::{AiRules, GoalWorld, MobAi, PlayerRows, Turn};
-use mcrs_minecraft_mob_view::{Intents, PathIntent};
+use mcrs_minecraft_mob_view::{Intents, PathIntent, PathOrder, PathTarget};
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+use mcrs_voxel::BlockPos;
 
 use crate::command::commands::load_stone_column_at;
 use crate::mob::mob_ai::{run, start_with};
@@ -45,7 +46,7 @@ const LAND_MOBS: [(EntityType, f32); 12] = [
 
 #[derive(Clone, Default)]
 struct Walker {
-    target: Option<DVec3>,
+    target: Option<BlockPos>,
 }
 
 impl MobAi for Walker {
@@ -61,13 +62,13 @@ impl MobAi for Walker {
         P: PlayerRows + ?Sized,
     {
         let start = turn.view.position;
-        let target = *self
-            .target
-            .get_or_insert(DVec3::new(start.x, FLOOR, start.z + WALK));
-        intents.path = Some(PathIntent::Walk {
-            target,
-            speed_modifier: 1.0,
-        });
+        let target =
+            *self
+                .target
+                .get_or_insert(BlockPos::from(DVec3::new(start.x, FLOOR, start.z + WALK)));
+        let mut order = PathOrder::to(PathTarget::Block(target));
+        order.reach = 0;
+        intents.path = Some(PathIntent::Go(order));
     }
 }
 

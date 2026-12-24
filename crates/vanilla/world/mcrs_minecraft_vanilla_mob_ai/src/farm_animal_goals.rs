@@ -14,6 +14,11 @@ use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::Panic;
+use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_mob_view::PathOrder;
+use mcrs_minecraft_mob_view::PathTarget;
+use mcrs_minecraft_mob_view::Progress;
+use mcrs_voxel::BlockPos;
 
 use crate::IDLE_RESET_RANGE;
 use crate::LookAroundGoal;
@@ -21,7 +26,6 @@ use crate::LookAtPlayerGoal;
 use crate::panic;
 use crate::stroll_can_continue;
 use crate::stroll_start_destination;
-use mcrs_minecraft_goals::PathTrack;
 
 pub const PIG_GOALS: [GoalSpec; 4] = [
     GoalSpec::new(1, ControlFlags::MOVE),
@@ -75,10 +79,6 @@ const LOOK_AROUND: usize = 3;
 const STROLL_SPEED: f32 = 1.0;
 const LOOK_RANGE: f64 = 6.0;
 
-static PIG_RULES: AiRules = AiRules {
-    idle_reset_range: IDLE_RESET_RANGE,
-};
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct FarmAnimalGoals<A> {
     selector: Selector,
@@ -88,7 +88,6 @@ pub struct FarmAnimalGoals<A> {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 struct GoalStates {
-    path: PathTrack,
     look_at_player: LookAtPlayerGoal,
     look_around: LookAroundGoal,
 }
@@ -102,7 +101,9 @@ impl<A: FarmAnimal> FarmAnimalGoals<A> {
 
 impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
     fn rules(&self) -> &'static AiRules {
-        &PIG_RULES
+        &AiRules {
+            idle_reset_range: IDLE_RESET_RANGE,
+        }
     }
 
     fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
@@ -157,7 +158,7 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
 
     fn can_continue(&mut self, goal: usize) -> bool {
         let turn = self.turn;
-        let path_running = self.goals.path.is_running(turn.view);
+        let path_running = turn.view.path == Progress::Running;
         match goal {
             PANIC => path_running,
             STROLL => stroll_can_continue(turn, path_running),
@@ -177,9 +178,10 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
                     STROLL_SPEED
                 };
                 if let Some(destination) = self.destination.take() {
-                    self.goals
-                        .path
-                        .request(turn, destination, speed, self.intents);
+                    let target = PathTarget::Block(BlockPos::from(destination));
+                    let mut order = PathOrder::to(target);
+                    order.speed_modifier = speed;
+                    self.intents.path = Some(PathIntent::Go(order));
                 }
             }
             LOOK_AT_PLAYER => self.goals.look_at_player.start(turn),
@@ -190,7 +192,7 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
 
     fn stop(&mut self, goal: usize) {
         match goal {
-            STROLL => self.goals.path.clear(self.intents),
+            STROLL => self.intents.path = Some(PathIntent::Stop),
             LOOK_AT_PLAYER => self.goals.look_at_player.stop(),
             LOOK_AROUND => self.goals.look_around.stop(self.intents),
             _ => {}
