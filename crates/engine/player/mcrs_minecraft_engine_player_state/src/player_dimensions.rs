@@ -1,7 +1,7 @@
 use bevy_ecs::query::QueryData;
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::{Attributes, attribute_value};
 use mcrs_minecraft_pose::{Dimensions, Pose};
 use mcrs_voxel::BlockPos;
 
@@ -21,10 +21,7 @@ impl PlayerBodyItem<'_, '_> {
 
     #[must_use]
     pub fn range(&self, attribute: Attribute) -> f64 {
-        self.attributes
-            .map_or(attribute.definition().default, |attributes| {
-                attributes.instances().value_or_default(attribute)
-            })
+        attribute_value(self.attributes, attribute)
     }
 
     #[must_use]

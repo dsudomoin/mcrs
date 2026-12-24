@@ -5,16 +5,15 @@ use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Query, Res, ResMut, SystemParam};
 use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{DamageSource, Footing, Hit, HitOutcome, Knockback};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, send_own_entity_state, to};
-use mcrs_minecraft_engine_damage::{
-    Damaged, HitKey, HitTarget, PendingHits, damage_type_id, knockback_resistance,
-};
+use mcrs_minecraft_engine_damage::{Damaged, HitKey, HitTarget, PendingHits, damage_type_id};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::{Attributes, attribute_value};
 use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_player_state::{ClientOnGround, player_network_id};
 use mcrs_minecraft_engine_projectile::{HitState, Projectile, ProjectileHit, Struck};
@@ -183,7 +182,7 @@ impl Targets<'_, '_> {
             let velocity = knockback(at).push(
                 DVec3::ZERO,
                 Some(at),
-                knockback_resistance(attributes),
+                attribute_value(attributes, Attribute::KnockbackResistance),
                 Footing::of(on_ground.is_some_and(|ground| ground.0)),
                 &KeyedStream::new(key, self.clock.0),
             );
@@ -199,7 +198,7 @@ impl Targets<'_, '_> {
             let after = knockback(state.position).push(
                 state.velocity,
                 Some(state.position),
-                knockback_resistance(attributes),
+                attribute_value(attributes, Attribute::KnockbackResistance),
                 Footing::of(state.flags.on_ground),
                 &KeyedStream::new(key, self.clock.0),
             );
