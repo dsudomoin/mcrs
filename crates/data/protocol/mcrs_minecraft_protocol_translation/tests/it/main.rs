@@ -7,9 +7,12 @@ mod capture;
 mod capture_file;
 mod chain;
 mod copies;
+mod equipment;
+mod land_mobs;
 mod manifest;
 mod pipeline;
 mod prepared;
+mod resource_packs;
 mod selector;
 mod shared_form;
 #[path = "../../../mcrs_minecraft_protocol_translation_core/tests/it/wire_names.rs"]

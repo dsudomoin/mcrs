@@ -16,9 +16,12 @@ The player joins at the spawn point and sees:
   the start of the server;
 - a block display that grows and shrinks;
 - an item display, and an item frame on the floor;
-- an armor stand with arms, and a pig that shakes with cold, each with a name;
-- an interaction, which is not visible, under the text.
+- an armor stand with arms that throws a snowball and shoots an arrow each second, and a pig that shakes with cold, each with a name;
+- an interaction, which is not visible, under the text. A right-click on it shows a line above the
+  hotbar.
 
 `src/hologram_plugin.rs` spawns each entity from components, changes a value with `insert`,
 adds one entry of its own with `EntryValue`, and logs when somebody else removes an entity,
-for example with `/kill`. Each dimension world gets the same entities.
+for example with `/kill`. `src/clicks.rs` claims the click on the interaction, puts the held item on a
+cooldown, logs a click on the pig, and holds a bow that is drawn until its release or its cancel.
+`src/turret.rs` launches the snowball and the arrow, and claims the hits of the snowballs. Each dimension world gets the same entities.

@@ -41,6 +41,9 @@ use mcrs_minecraft_protocol_field::entity_data_index;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{IntoText, NamedColor};
 
+use crate::clicks::{answer_click, cancel_bow, draw_bow, log_use, pet_statue, release_bow, tire};
+use crate::turret::{burst, disarm, fire};
+
 const SECOND: u32 = 20;
 const TEXT_LIFETIME_SECONDS: u32 = 60;
 
@@ -71,11 +74,20 @@ impl Plugin for DimensionHologramPlugin {
             .entry::<FrozenTicks>(entity_data_index::TICKS_FROZEN);
         app.insert_resource(Origin(self.origin))
             .add_observer(report_removal)
+            .add_observer(answer_click)
+            .add_observer(draw_bow)
+            .add_observer(release_bow)
+            .add_observer(cancel_bow)
+            .add_observer(pet_statue)
+            .add_observer(log_use)
+            .add_observer(burst)
+            .add_observer(disarm)
             .add_systems(
                 FixedUpdate,
                 (
                     spawn_holograms.run_if(run_once),
-                    (age, count_seconds, pulse_block)
+                    tire,
+                    (age, count_seconds, pulse_block, fire)
                         .chain()
                         .run_if(a_second_passed),
                 )
@@ -86,7 +98,7 @@ impl Plugin for DimensionHologramPlugin {
 
 /// Marks the entities that the plugin owns.
 #[derive(Component)]
-struct Hologram;
+pub(crate) struct Hologram;
 
 /// The age of a hologram in seconds.
 #[derive(Component, Default)]

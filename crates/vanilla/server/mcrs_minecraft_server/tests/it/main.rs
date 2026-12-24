@@ -67,20 +67,25 @@ mod dimension {
     mod dimension_type;
 }
 mod mob {
+    mod arrow;
     mod dead_targets;
     mod entity_ids;
     mod entity_replication;
     mod item_summon;
     mod mob_ai;
+    mod mob_kinds;
     pub(crate) mod mob_replication;
     pub(crate) mod pig_watch;
+    mod skeleton_chase;
 }
 mod player {
     mod death_drops;
     mod death_messages;
     mod drowning;
+    mod equipment;
     mod flight;
     mod inventory;
+    mod item_use;
     mod own_attributes;
     mod player_attack;
     mod player_pose;
