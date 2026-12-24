@@ -75,7 +75,6 @@ sources:
   - issue:137
   - issue:1032
   - issue:1031
-  - issue:1033
   - issue:1036
   - issue:1021
   - issue:1022
@@ -161,7 +160,7 @@ mcrs has its own client, written in Rust on Bevy and wgpu. You can explore world
 | Weather (rain, snow, lightning) | <Status issue={341} />. Today rain only dims the sun and the moon |
 | Combat | The client ignores velocity packets for its own player, so received knockback is missing, as is camera tilt on a hit. Attack sounds remain follow-up work on the server[^1106] |
 | Creative inventory details | Saved hotbars have no content (<Status issue={1032} />) |
-| Creative session settings | The client assumes only the `minecraft:vanilla` feature flag (<Status issue={1031} />). The operator tab option has no button in Controls (<Status issue={1033} />); [Client variables](/docs/en/client/env-vars/) describes the file setting |
+| Creative session settings | The client assumes only the `minecraft:vanilla` feature flag (<Status issue={1031} />) |
 | Item icons | Special models such as chests and shields draw no icon. Dynamic icons such as clocks and compasses do not refresh while their slot stays unchanged (<Status issue={1036} />) |
 | Item tooltips | Enchantment lines are missing (<Status issue={1021} />), and the advanced component count can be low (<Status issue={1023} />). Disabled-item warnings and map summaries are not filled in yet, and creative stew tooltips do not list effects |
 | A web build | <Status issue={344} />. Chrome draws the world over WebGPU and over WebGL2. On WebGL2 the browser draws no mobs, and the CPU and GPU times of the web build are not measured yet |
@@ -174,7 +173,7 @@ The author checks the client on an Apple M4 Max with macOS and Metal. On Linux t
 
 ## Health and death
 
-The native HUD draws normal or hardcore hearts, including half hearts, extra rows for higher maximum health and a shake at low health. It does not yet draw absorption, poisoned, withered or frozen hearts, damage blinking or the regeneration wave. The food bar has no hunger-effect appearance or shake, and it stays visible on a living vehicle. The death screen has no score line.[^1085]
+The native HUD draws normal, hardcore, poisoned, withered and frozen hearts (including half hearts), absorption hearts, extra rows for higher maximum health, damage blinking, the regeneration wave and a shake at low health. The food bar shows hunger-effect sprites and shakes when saturation is empty, but it stays visible on a living vehicle. The death screen has no score line.[^1085]
 
 On death, Respawn asks the server to revive the player; Title Screen leaves the world. In hardcore mode the first button is labeled Spectate and sends the same request. The screen closes when the player is alive again. If the server asks for immediate respawn, the client sends the request without opening the screen. The mcrs server currently returns the player to the world spawn; beds and respawn anchors are treated as missing, and hardcore rules, the full reset and packet resend after death are unfinished.[^1082]
 

@@ -1,4 +1,3 @@
-use crate::PositionFlags;
 use crate::advancement::{AdvancementProgress, PositionedAdvancement};
 use crate::chat::{ChatTypeId, CompletionAction, FilterMask, PackedSignature};
 use crate::chunk::ChunkBlockUpdateEntry;
@@ -12,8 +11,7 @@ use crate::trade::MerchantOffer;
 use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_command_tree::CommandNode;
-use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_core::{BlockStateNumber, Difficulty, Look};
+use mcrs_minecraft_core::{BlockStateNumber, Difficulty, Look, LookAnchor, RelativeFlags};
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode};
@@ -514,7 +512,7 @@ pub struct ClientboundPlayerPosition {
     pub position: DVec3,
     pub velocity: DVec3,
     pub look: Look,
-    pub flags: PositionFlags,
+    pub flags: RelativeFlags,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -733,7 +731,7 @@ pub struct ClientboundTeleportEntity {
     pub position: DVec3,
     pub velocity: DVec3,
     pub look: Look,
-    pub relatives: PositionFlags,
+    pub relatives: RelativeFlags,
     pub on_ground: bool,
 }
 
@@ -1064,7 +1062,7 @@ impl mcrs_minecraft_protocol::Encode for ClientboundPlayerInfoUpdate<'_> {
             }
 
             if self.actions.initialize_chat() {
-                entry.chat_data.encode(&mut w)?;
+                entry.chat_session.encode(&mut w)?;
             }
 
             if self.actions.update_game_mode() {
@@ -1114,7 +1112,7 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for ClientboundPlayerInfoUpdate<'a>
             }
 
             if actions.initialize_chat() {
-                entry.chat_data = mcrs_minecraft_protocol::Decode::decode(r)?;
+                entry.chat_session = mcrs_minecraft_protocol::Decode::decode(r)?;
             }
 
             if actions.update_game_mode() {

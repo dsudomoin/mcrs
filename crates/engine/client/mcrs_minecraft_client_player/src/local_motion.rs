@@ -2,25 +2,27 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_attribute_key::{AttributeModifier, HomeSlot, Modifier, fold};
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_entity::{Rotation, Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::MotionAttributes;
-use mcrs_minecraft_player_motion_state::{PlayerState, SneakingSpeed, SprintSpeed, WalkingSpeed};
+use mcrs_minecraft_motion_state::{MotionAttributes, OrientationState};
+use mcrs_minecraft_player_motion_state::{
+    PlayerState, SneakingSpeed, SprintSpeed, Teleport, WalkingSpeed, apply_teleport,
+};
 use mcrs_minecraft_pose::{Dimensions, Pose};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::POSE;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::apply_entity_data::apply_entity_data;
 use crate::local_player::{LastSentInput, Sprint};
-use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer, LocalPlayerSpawned};
+use mcrs_minecraft_client_session::{
+    AcceptedEntityData, JoinedGame, LocalPlayer, LocalPlayerSpawned,
+};
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct LocalMotion(pub PlayerState);
@@ -32,8 +34,28 @@ pub fn local_dimensions(motion: Option<&LocalMotion>) -> Dimensions {
     })
 }
 
+pub fn teleport_local_player(
+    teleport: &Teleport,
+    mut motion: Mut<LocalMotion>,
+    mut transform: Mut<PhysicsTransform>,
+    mut velocity: Mut<Velocity>,
+) {
+    let mut state = motion.0;
+    let mut rotation =
+        OrientationState::facing(transform.rotation.yaw(), transform.rotation.pitch());
+    apply_teleport(&mut state.body, &mut rotation, teleport);
+    transform.set_if_neq(PhysicsTransform {
+        translation: state.body.position,
+        rotation: Rotation::new(rotation.yaw, rotation.pitch),
+    });
+    if velocity.0 != state.body.velocity {
+        velocity.0 = state.body.velocity;
+    }
+    motion.set_if_neq(LocalMotion(state));
+}
+
 pub(crate) fn on_set_entity_data(
-    event: On<Received<ClientboundSetEntityData<'static>>>,
+    event: On<AcceptedEntityData>,
     connections: Query<&JoinedGame>,
     mut player: Query<(&mut LocalMotion, &mut SyncedData), With<LocalPlayer>>,
 ) {
@@ -74,11 +96,14 @@ pub(crate) fn on_local_player_spawned(
     mut commands: Commands,
 ) {
     if let Ok((mode, transform)) = player.get(event.entity) {
-        commands.entity(event.entity).insert((
+        let mut player = commands.entity(event.entity);
+        player.insert((
             LocalMotion::spawned(mode.0, transform.translation),
-            SyncedData::default(),
             LastSentInput::default(),
         ));
+        if !event.spawn.kept().entity_data() {
+            player.insert(SyncedData::default());
+        }
     }
 }
 

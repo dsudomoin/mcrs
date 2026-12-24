@@ -15,18 +15,18 @@ use mcrs_engine_link::Placement;
 use mcrs_engine_store::{BatchRecord, DiskStore};
 use mcrs_minecraft_anvil::StructureStart;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
+use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_channel::{ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, InDimension, WorldSave};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, WorldSave};
 use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
 };
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
 use mcrs_minecraft_engine_registries::install_item_table;
-use mcrs_minecraft_engine_section::{BlockEntity, BlockEntityPos, SectionIndex, SectionStage};
+use mcrs_minecraft_engine_section::{BlockEntity, SectionIndex, SectionStage};
 use mcrs_minecraft_engine_session::{PlayerSession, PlayerSessionCounter, SessionAnchors};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, InboundPlayerDespawn, PersistScope, PersistedAppExt, PersistedError,
@@ -56,8 +56,8 @@ use crate::mock_connection;
 use crate::support::{dimension_list_with_extra, preset, row, rows_hold, slot_stack};
 use crate::world::player_file::a_vanilla_player_file_writes_back_equal;
 use crate::world::world_server::{
-    OVERWORLD, WorldServer, block_state, dimension_of, place, spawn_viewer, tick_until,
-    wait_for_generation,
+    OVERWORLD, WorldServer, block_state, dimension_of, place, place_block_entity, spawn_viewer,
+    tick_until, wait_for_generation,
 };
 
 const EDITED: BlockPos = BlockPos::new(8, 64, 8);
@@ -136,35 +136,20 @@ fn save(app: &mut App, expected: AppExit) {
 }
 
 fn spawn_chest(app: &mut App, label: Entity) {
-    let world = dimension_world(app, label);
-    let dimension = dimension_of(world);
-    world.spawn((
-        BlockEntityPos(CHEST),
-        InDimension(dimension),
-        BlockEntity(GeneratedBlockEntity::Chest(ContainerData::looted(
-            CHEST,
-            "minecraft:chests/simple_dungeon".to_owned(),
-            7,
-        ))),
-    ));
+    place_block_entity(dimension_world(app, label), chest());
     host_app::tick(app);
 }
 
+fn chest() -> GeneratedBlockEntity {
+    GeneratedBlockEntity::chest(CHEST, "minecraft:chests/simple_dungeon".to_owned(), 7)
+}
+
 fn chest_is_there(world: &mut World) -> bool {
-    let dimension = dimension_of(world);
+    let chest = chest();
     world
-        .query::<(&BlockEntityPos, &BlockEntity, &InDimension)>()
+        .query::<&BlockEntity>()
         .iter(world)
-        .any(|(pos, entity, held)| {
-            held.0 == dimension
-                && pos.0 == CHEST
-                && matches!(
-                    &entity.0,
-                    GeneratedBlockEntity::Chest(data)
-                        if data.loot_table.as_deref() == Some("minecraft:chests/simple_dungeon")
-                            && data.loot_table_seed == 7
-                )
-        })
+        .any(|entity| entity.0 == chest)
 }
 
 #[test]
@@ -329,7 +314,7 @@ fn a_dimension_closed_at_run_time_keeps_its_edits_when_it_opens_again() {
 fn an_inventory_crosses_a_dimension_change() {
     let mut app = host_app::make_host_app();
     app.add_plugins(InventoryPersistencePlugin)
-        .add_dimension_plugin(ChatPlugin);
+        .add_plugins(ChatPlugin);
     install_item_table(app.world_mut(), test_item_table()).unwrap();
     let mut server = PlayServer::start_in(
         app,
@@ -627,7 +612,7 @@ fn save_monument_without_rooms(
     generated: &OceanMonumentPiece,
 ) {
     let mut stored = disk
-        .read(column)
+        .read_column(column)
         .unwrap()
         .chunk()
         .expect("the column is saved");
@@ -668,7 +653,7 @@ fn monument_was_saved_with_its_rooms(
     generated: &OceanMonumentPiece,
 ) {
     let stored = disk
-        .read(column)
+        .read_column(column)
         .unwrap()
         .chunk()
         .expect("the column is saved");

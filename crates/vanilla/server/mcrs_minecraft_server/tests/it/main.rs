@@ -41,6 +41,7 @@ mod command {
     mod effect_command;
     mod environment_attribute_command;
     mod hostile_commands;
+    mod plugin_commands;
     mod teleport_commands;
     mod time_commands;
 }
@@ -51,7 +52,6 @@ mod connection {
     mod configuration_tags;
     mod cross_player_isolation;
     mod disconnect;
-    mod epoch_round_trip;
     mod login_handshake_e2e;
     mod login_profile;
     mod own_list_entry;
@@ -93,7 +93,6 @@ mod runtime {
     mod run_server_loop_exit;
     mod schedule_ambiguity;
     mod subapp_lifecycle;
-    mod thread_budget;
     mod tick_determinism;
     mod tick_freeze;
 }

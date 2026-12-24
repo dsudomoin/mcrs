@@ -4,6 +4,7 @@
 )]
 
 use std::net::SocketAddr;
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -21,7 +22,10 @@ use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitel
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
+use mcrs_minecraft_engine_login::configuration::ServerBrand;
+use mcrs_minecraft_engine_login::login::{
+    JoinLimits, JoinRate, LoginSettings, NetworkCompressionThreshold,
+};
 use mcrs_minecraft_engine_metrics::{
     CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
     PacketMetricsPlugin, TickMetricsPlugin,
@@ -43,6 +47,10 @@ use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
 const LOG_FILTER: &str = "mcrs_minecraft_server=debug,mcrs_minecraft_engine=debug,mcrs_minecraft_engine_edge::column_views=trace,mcrs_minecraft_engine_session::chunk_view=trace,mcrs_minecraft_network=debug";
+
+#[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
+#[global_allocator]
+static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 fn main() -> AppExit {
     let runtime = match tokio::runtime::Runtime::new() {
@@ -74,6 +82,7 @@ fn serve() -> AppExit {
     let mut app = App::new();
     app.insert_resource(FallbackErrorHandler(log_instead_of_panic));
     app.add_dimension_plugin(LogInsteadOfPanicPlugin);
+    app.insert_resource(ServerBrand(env!("MCRS_SERVER_BRAND")));
     app.add_plugins(LogPlugin {
         filter: log_filter(std::env::var("RUST_LOG").ok().as_deref()),
         level: Level::INFO,
@@ -131,7 +140,7 @@ fn serve() -> AppExit {
             ..Default::default()
         },
         world_gen: WorldGenPlugin::default(),
-        lighting: LightingPlugin::default(),
+        lighting: LightingPlugin,
         respawn: respawn(&settings),
         network,
     }
@@ -237,6 +246,24 @@ fn login_settings(settings: &ServerSettings) -> LoginSettings {
     }
 }
 
+fn join_limits(settings: &ServerSettings) -> JoinLimits {
+    let defaults = JoinLimits::default();
+    JoinLimits {
+        max_players: settings.max_players.unwrap_or(defaults.max_players),
+        per_ip: settings
+            .max_players_per_ip
+            .map_or(defaults.per_ip, |setting| {
+                setting.limit().map(NonZeroU32::get)
+            }),
+        join_rate: settings.join_rate.map_or(defaults.join_rate, |setting| {
+            setting.limit().map(|rate| JoinRate {
+                capacity: rate.at_once.get(),
+                period: Duration::from_secs(u64::from(rate.seconds_for_one.get())),
+            })
+        }),
+    }
+}
+
 fn login_mode(setting: &LoginModeSetting) -> Result<LoginMode, String> {
     Ok(match setting {
         LoginModeSetting::Online => LoginMode::Online,
@@ -285,6 +312,7 @@ fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetw
         ),
         accepts_transfers: settings.accept_transfers,
         hide_online_players: settings.hide_online_players,
+        join_limits: join_limits(settings),
         enable_status: settings.enable_status,
         login_mode: login_mode(&settings.login_mode)?,
         login: login_settings(settings),
@@ -342,6 +370,24 @@ async fn shutdown_signal() {
                 return;
             }
             Err(error) => bevy_log::error!("SIGTERM is not handled: {error}"),
+        }
+    }
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_break, ctrl_close, ctrl_shutdown};
+        match (ctrl_break(), ctrl_close(), ctrl_shutdown()) {
+            (Ok(mut ctrl_break), Ok(mut close), Ok(mut system_shutdown)) => {
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => {}
+                    _ = ctrl_break.recv() => {}
+                    _ = close.recv() => {}
+                    _ = system_shutdown.recv() => {}
+                }
+                return;
+            }
+            (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
+                bevy_log::error!("the console events are not handled: {error}");
+            }
         }
     }
     if let Err(error) = tokio::signal::ctrl_c().await {

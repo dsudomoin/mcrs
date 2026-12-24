@@ -26,7 +26,7 @@ use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies};
 pub use crate::admission::{JoinLimits, JoinRate, NetworkCompressionThreshold};
 use crate::admission_request::request_auth;
 use crate::login_clock::{LoginStarted, start_login_clock};
-pub use crate::login_settings::LoginSettings;
+pub use crate::login_settings::{LoginSettings, ServicesKeysSource};
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
 use crate::online_login::{
     HasJoinedLink, OnlineKeys, OnlineLogin, OnlineStart, cancel_has_joined_call,
@@ -84,9 +84,7 @@ impl bevy_app::Plugin for LoginPlugin {
         );
         app.add_systems(
             bevy_app::Update,
-            end_slow_logins
-                .before(crate::shutdown::shutdown_system)
-                .run_if(any_with_component::<LoginStarted>),
+            end_slow_logins.run_if(any_with_component::<LoginStarted>),
         );
     }
 
@@ -260,7 +258,7 @@ fn slow_login_reason() -> Text {
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
-fn end_slow_logins(
+pub(crate) fn end_slow_logins(
     mut logins: Query<(
         Entity,
         &mut ServerSideConnection,

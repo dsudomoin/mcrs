@@ -27,7 +27,8 @@ reached the players. The order is:
    player in the tick (CMDP-SUG-003).
 
 A line ends, with all its effects in this world, before the next line starts. This is the
-ordering policy.
+ordering policy. A line that waits for a load is the exception: it holds only the later lines of
+its player (RFD 74).
 
 The host keeps the command graph that it froze, `CommandTree`. Each dimension world holds a
 copy of the graph, the handlers and the `commands` packets of each command level.
@@ -47,7 +48,7 @@ Each handler has a world (`HandlerWorld`):
 
 - `Any`: the handler reads only the targets, the registries and the copies of global state
   that every world holds. It runs in the world of the run. A node gets it with
-  `NodeRef::in_any_world`.
+  `Node::in_any_world`.
 - `SourceDimension`: the handler reads the blocks, the chunks or the type of the source
   dimension. This is the default.
 
@@ -132,8 +133,8 @@ changed in tick T reaches the viewers before the despawn.
 The host reads the departures when it takes the outputs, in the dimension order. For each
 departure, the steps are:
 
-1. The host runs its outbound flush. The packets that already have the old epoch leave first.
-2. The host places the session in the new dimension, which changes its epoch.
+1. The host runs its outbound flush. The packets of the old dimension leave first.
+2. The host places the session in the new dimension.
 3. The host claims the teleport id of the arrival from the carried state.
 4. The host sends `respawn`, the packets that a join sends after `login`
    (`enter_level_packets`), in the order of DIM-CHG-003, and then the `player_look_at` of the
