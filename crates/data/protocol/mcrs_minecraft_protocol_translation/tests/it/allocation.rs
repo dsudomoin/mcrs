@@ -103,7 +103,7 @@ pub(crate) const HOPS: [Hop; 9] = [
     Hop::V769,
 ];
 
-fn target(hop: Hop, name: &str) -> i32 {
+pub(crate) fn target(hop: Hop, name: &str) -> i32 {
     let names = match hop.profile().unwrap().protocol() {
         777 => clientbound_ids::PACKET_NAMES_777,
         776 => clientbound_ids::PACKET_NAMES_776,
