@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::{Attributes, attribute_value};
 use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_player_state::{
     ClientOnGround, PlayerFileState, PlayerRequest, player_network_id,
@@ -48,20 +48,6 @@ type Players<'w, 's> = Query<
     ),
 >;
 
-fn footing(on_ground: bool) -> Footing {
-    if on_ground {
-        Footing::Ground
-    } else {
-        Footing::Air
-    }
-}
-
-fn resistance(attributes: Option<&Attributes>) -> f64 {
-    attributes
-        .and_then(|attributes| attributes.instances().value(Attribute::KnockbackResistance))
-        .unwrap_or(0.0)
-}
-
 pub(crate) fn knock_back(
     mut knockbacks: ResMut<AttackKnockbacks>,
     mut hits: MessageReader<Damaged>,
@@ -93,8 +79,8 @@ pub(crate) fn knock_back(
                 let velocity = attack.knockback.push(
                     DVec3::ZERO,
                     Some(transform.translation),
-                    resistance(attributes),
-                    footing(on_ground.is_some_and(|ground| ground.0)),
+                    attribute_value(attributes, Attribute::KnockbackResistance),
+                    Footing::of(on_ground.is_some_and(|ground| ground.0)),
                     &KeyedStream::new(uuid, tick),
                 );
                 let packet = ClientboundSetEntityMotion {
@@ -120,8 +106,8 @@ pub(crate) fn knock_back(
             let after = attack.knockback.push(
                 before,
                 full.then_some(state.position),
-                resistance(attributes),
-                footing(state.flags.on_ground),
+                attribute_value(attributes, Attribute::KnockbackResistance),
+                Footing::of(state.flags.on_ground),
                 &KeyedStream::new(key, tick),
             );
             match earlier {

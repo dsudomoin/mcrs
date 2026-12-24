@@ -67,6 +67,7 @@ mod dimension {
     mod dimension_type;
 }
 mod mob {
+    mod arrow;
     mod dead_targets;
     mod entity_ids;
     mod entity_replication;
@@ -84,6 +85,7 @@ mod player {
     mod equipment;
     mod flight;
     mod inventory;
+    mod item_use;
     mod own_attributes;
     mod player_attack;
     mod player_pose;
