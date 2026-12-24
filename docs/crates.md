@@ -387,7 +387,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_edit_box`: The edit box of the client GUI without rendering: text, cursor, selection, key input and the parts a renderer draws
 - `mcrs_minecraft_experience`: The experience of a player without Bevy: the level, the progress and the total, and the points that a level needs, shared by the server and the client
 - `mcrs_minecraft_falling_block`: The rules of a falling block: which blocks fall, the start, the tick and the landing
-- `mcrs_minecraft_goals`: The goal machinery of a mob without Bevy: the goal selector with its control flags, the goal specs, keyed random values and the path track
+- `mcrs_minecraft_goals`: The goal machinery of a mob without Bevy: the goal selector with its control flags, the goal specs and keyed random values
 - `mcrs_minecraft_menu_geometry`: The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer
 - `mcrs_minecraft_motion_state`: The motion values of an entity that a host stores
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
@@ -442,8 +442,8 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_dimension`: The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the running dimensions in their vanilla order, the entity ids and births, and the labels and queues of the dimension sub-app
 - `mcrs_minecraft_engine_dimensions`: The chunk generator of each dimension
 - `mcrs_minecraft_engine_edge`: The muxer side of the network edge: the link to the muxer stage, dimension outputs and lifecycle, departures, entity replication and column views
-- `mcrs_minecraft_engine_entity`: The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker, the riding relation and the dimension change request
-- `mcrs_minecraft_engine_entity_data`: The kind of an entity type, the synced values of a still entity as Bevy components and the table that binds each value to its entry on the wire
+- `mcrs_minecraft_engine_entity`: The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker, the riding relation, the dimension change request and the command that changes one equipment slot
+- `mcrs_minecraft_engine_entity_data`: The kind of an entity type, the synced values of an entity as Bevy components and the table that binds each value to its entry on the wire
 - `mcrs_minecraft_engine_entity_motion`: The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel
 - `mcrs_minecraft_engine_entity_motion_replication`: The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer
 - `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the motion components, the body requests, the step outcome, the movers of a tick and the sets of the motion pass
@@ -485,7 +485,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_inventory_predict`: The clicks and the hand actions of the local player, predicted on the item holders of the client and sent to the server
 - `mcrs_minecraft_inventory_server`: The input side of the player inventory: InventoryInput applied as requests, the container id of a menu and the view changes that a click claims
 - `mcrs_minecraft_inventory_server_decode`: The stock decode of the inventory packets of a client into the message InventoryInput
-- `mcrs_minecraft_inventory_server_sync`: The sync of the open menus of a player into the inventory packets of the server
+- `mcrs_minecraft_inventory_server_sync`: The sync of the open menus of a player into the inventory packets of the server, and of its worn and held stacks into its equipment
 
 ### replication
 
@@ -651,7 +651,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### Other
 
 - `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
-- `mcrs_minecraft_engine_physics_fixtures`: The test scene that the entity pass tests and benches run on: a flat floor, walkers and items over the motion plugin
+- `mcrs_minecraft_engine_physics_fixtures`: The test scene that the entity pass tests and benches run on: a flat floor, walkers and items over the motion plugin, and pigs whose AI takes path orders
 - `mcrs_minecraft_gui_fixtures`: A GUI test app with the screen and menu plugins and the corpus assets, and the key, click and frame helpers that the GUI tests drive it with
 - `mcrs_minecraft_item_stack_fixtures`: The name tables, the component type list, the enchanted stack builder and the recorded golden cases that the item stack tests and benches share
 - `mcrs_minecraft_keys_generator`: Writes the registry key sources from the stored reports, the registry definitions and the shape file

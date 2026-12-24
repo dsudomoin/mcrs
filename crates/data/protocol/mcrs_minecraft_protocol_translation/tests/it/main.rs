@@ -7,6 +7,8 @@ mod capture;
 mod capture_file;
 mod chain;
 mod copies;
+mod equipment;
+mod land_mobs;
 mod manifest;
 mod pipeline;
 mod prepared;
