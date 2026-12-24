@@ -11,9 +11,8 @@ use crate::player_listing::{
 use crate::player_respawned::{PlayerRespawned, publish_player_respawns};
 use crate::player_signal::{PlayerSignal, publish_player_signals};
 use crate::publish_player_tiles::{publish_player_despawn, publish_player_tiles};
-use crate::replicated::Replicated;
 use mcrs_minecraft_engine_player_swing::PendingPlayerSwings;
-use mcrs_minecraft_engine_shared::{PlayerTiles, TileEvents};
+use mcrs_minecraft_engine_shared::{PlayerTiles, Replicated, TileEvents};
 use mcrs_minecraft_engine_tab_list::{OutboundTabPlayer, TabTreePlugin};
 use mcrs_minecraft_replication::PlayerData;
 

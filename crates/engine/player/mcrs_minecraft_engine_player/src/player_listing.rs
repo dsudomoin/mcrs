@@ -1,4 +1,3 @@
-use crate::replicated::Replicated;
 use bevy_ecs::lifecycle::{Add, Insert};
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
@@ -7,7 +6,7 @@ use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player_state::ListedGameMode;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, RowSight, TileEvents};
+use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, Replicated, RowSight, TileEvents};
 use mcrs_minecraft_engine_tab_list::{
     OutboundTabPlayer, TabLookParts, TabPlayerChanges, ViewsList,
 };

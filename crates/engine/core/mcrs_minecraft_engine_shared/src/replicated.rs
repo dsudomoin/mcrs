@@ -1,5 +1,5 @@
+use crate::hidden_by::RowSight;
 use bevy_ecs::component::Component;
-use mcrs_minecraft_engine_shared::RowSight;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 
 #[derive(Component, Clone, Debug, PartialEq, Eq)]

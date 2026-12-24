@@ -1,9 +1,8 @@
-use crate::replicated::Replicated;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageReader};
 use bevy_ecs::system::{Query, ResMut};
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_engine_shared::TileEvents;
+use mcrs_minecraft_engine_shared::{Replicated, TileEvents};
 
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerRespawned {

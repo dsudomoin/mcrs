@@ -84,6 +84,8 @@ mod player {
     mod equipment;
     mod flight;
     mod inventory;
+    mod item_use;
+    mod item_use_plugins;
     mod own_attributes;
     mod player_attack;
     mod player_list;
