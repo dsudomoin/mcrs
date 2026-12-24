@@ -2,15 +2,19 @@ use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_damage::{DamageSource, Hit};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_damage::{PendingHits, damage_type_id};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_projectile::{
-    Launch, LaunchedBy, Projectile, ProjectileHitCheck, projectile_body,
+    HitState, Launch, LaunchedBy, Projectile, ProjectileHit, ProjectileHitCheck, Struck,
+    projectile_body,
 };
-use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_data_key::damage_type_keys::ARROW;
+use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 use mcrs_minecraft_entity_kind::kind::Arrow;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_projectile::Flight;
@@ -22,6 +26,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundPlayerLoaded,
 };
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_server::{
     VanillaArrowPlugin, VanillaBlocksPlugin, VanillaEntityAttributesPlugin,
     VanillaEntityPhysicsPlugin,
@@ -51,8 +56,32 @@ fn claim(mut check: On<ProjectileHitCheck>, claims: Option<Res<Claims>>) {
     }
 }
 
+#[derive(Resource)]
+struct PluginDamage(f32);
+
+fn decide_damage(
+    hit: On<ProjectileHit>,
+    amount: Option<Res<PluginDamage>>,
+    registries: Res<CurrentRegistries>,
+    mut pending: ResMut<PendingHits>,
+    mut commands: Commands,
+) {
+    let (Some(amount), Struck::Entity(target)) = (amount, hit.struck) else {
+        return;
+    };
+    assert_eq!(hit.state(), HitState::Claimed);
+    let damage_type = damage_type_id(&registries, ARROW).unwrap();
+    let mut source = DamageSource::of(damage_type);
+    source.cause.causing = hit.owner.map(|owner| owner.key);
+    let writer = WriterKey::Entity {
+        key: hit.owner.unwrap().key,
+    };
+    pending.push(target, writer, Hit::new(amount.0, source), None);
+    commands.entity(hit.entity).despawn();
+}
+
 fn claims_plugin(app: &mut App) {
-    app.add_observer(claim);
+    app.add_observer(claim).add_observer(decide_damage);
 }
 
 struct Field {
@@ -182,6 +211,22 @@ fn prj_lib_002_a_claimed_hit_does_no_vanilla_damage() {
     assert_eq!(field.health(pig), before);
     let world = field.server.world();
     assert!(world.get::<Projectile>(arrow).unwrap().is_stopped());
+}
+
+#[test]
+fn prj_lib_002_a_plugin_decides_the_damage_of_a_hit_on_a_mob_without_ai() {
+    let amount = 1.5;
+    let mut field = Field::new();
+    let world = field.server.world();
+    world.insert_resource(Claims);
+    world.insert_resource(PluginDamage(amount));
+    let pig = field.pig();
+    let before = field.health(pig);
+    let arrow = field.shoot(START, FORWARD);
+    let _ = field.server.ticks_all(20);
+    assert_eq!(before - field.health(pig), amount);
+    let world = field.server.world();
+    assert!(world.get_entity(arrow).is_err(), "the plugin removes it");
 }
 
 #[test]
