@@ -42,6 +42,7 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{IntoText, NamedColor};
 
 use crate::clicks::{answer_click, cancel_bow, draw_bow, log_use, pet_statue, release_bow, tire};
+use crate::turret::{burst, disarm, fire};
 
 const SECOND: u32 = 20;
 const TEXT_LIFETIME_SECONDS: u32 = 60;
@@ -79,12 +80,14 @@ impl Plugin for DimensionHologramPlugin {
             .add_observer(cancel_bow)
             .add_observer(pet_statue)
             .add_observer(log_use)
+            .add_observer(burst)
+            .add_observer(disarm)
             .add_systems(
                 FixedUpdate,
                 (
                     spawn_holograms.run_if(run_once),
                     tire,
-                    (age, count_seconds, pulse_block)
+                    (age, count_seconds, pulse_block, fire)
                         .chain()
                         .run_if(a_second_passed),
                 )
