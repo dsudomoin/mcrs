@@ -1085,6 +1085,43 @@ the equipment slots of a dying player (section 4). In the next tick of the dead 
 tracking players receive one `set_equipment` with an empty stack for each slot that was not
 empty. A player that keeps its inventory (PLD-DRP-001) sends no such packet.
 
+**PLD-EQP-008** (`design`, semantic, confidence: high). A user of the library can give equipment to
+each entity that a viewer tracks: a mob, a player or an entity that a plugin owns. PLD-EQP-003 and
+PLD-EQP-004 apply to that equipment as to the equipment of a living entity.
+
+- The user can change one slot. The change keeps the other slots as they are at the time of the
+  change, so two users that change different slots in one tick do not undo each other.
+- When a slot changes more than one time in a tick, the viewers see only the last value.
+- When a viewer starts to track the entity in the tick of a change, the spawn bundle holds the
+  change. The viewer gets no second packet for it.
+- An entity that loses its equipment sends an empty stack for each slot that was not empty.
+- For a player with an inventory, the server sets the slots of PLD-EQP-002 that the inventory of
+  mcrs has. These are `mainhand`, `offhand`, `feet`, `legs`, `chest` and `head`. When a user writes
+  one of these slots, the server sets it again from the inventory at the latest in the next tick. The
+  server does not change `body` and `saddle`.
+- The user can switch off two parts, each on its own: the part that sets the slots of a player from
+  its inventory, and the part that sends the equipment to the viewers.
+
+Reason: the vanilla game has no such user. The item list of this rule follows from the size of the
+player inventory of mcrs, which has no place 41 and no place 42.
+
+**PLD-EQP-009** (`design`, semantic, confidence: high). A user of the library can replace what the
+viewers see of a stack. The server gives each stack that is not empty and its slot to the function
+of the user. The viewers get the result. When the result is no stack, the viewers see an empty slot.
+The entity keeps its stack. Without a function of the user, the viewers get the stack as it is
+(PLD-EQP-004).
+
+Reason: a stack can hold data that a plugin does not want to show, for example `custom_data`. A
+modified client can read each component that it gets.
+
+**PLD-EQP-010** (`design`, wire, confidence: high). The wire form of one stack in `set_equipment` has
+a maximum of 131071 bytes. For a larger stack, the viewers get its item and its count with no
+component change, and the server logs a warning. The limit applies to the result of PLD-EQP-009.
+
+Reason: the packet can hold eight stacks. A frame over the limit of `compression.md` ends the
+connection of each viewer. The limit is one eighth of half of a frame. The other half is a reserve
+for the forms of older versions.
+
 ## 11. Intentional deviations
 
 ### PLD-DEV-001: A search radius of 8 tests each column
@@ -1253,6 +1290,19 @@ empty. A player that keeps its inventory (PLD-DRP-001) sends no such packet.
 - **Visible to the client:** yes. The client gets two positions.
 - **Bug reference:** `none`.
 - **Test:** a differential test compares the last position of the respawn.
+
+### PLD-DEV-012: An exchange of the hands sends `set_equipment`
+
+- **Rule:** PLD-EQP-005.
+- **Reference:** the server sends the entity event 55 and no `set_equipment` for the two hands.
+- **Behavior:** the server sends one `set_equipment` with the two changed slots (PLD-EQP-004).
+- **Reason:** the two packets give the client the same two stacks. The event also needs the two old
+  stacks on the client. One path for each change is simpler, and a viewer that has other stacks gets
+  the correct ones.
+- **Visible to the client:** no.
+- **Bug reference:** `none`.
+- **Test:** a differential test compares the stacks of the client after the exchange, not the
+  packets.
 
 ## 12. Unresolved
 
