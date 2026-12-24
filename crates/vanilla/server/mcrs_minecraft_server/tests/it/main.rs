@@ -75,6 +75,7 @@ mod mob {
     mod mob_kinds;
     pub(crate) mod mob_replication;
     pub(crate) mod pig_watch;
+    mod skeleton_chase;
 }
 mod player {
     mod death_drops;
