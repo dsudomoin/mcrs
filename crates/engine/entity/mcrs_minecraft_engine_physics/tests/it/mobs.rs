@@ -33,9 +33,11 @@ use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
 
 fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
     let key = EntityUuid::from_u128(u128::from(id));
@@ -67,9 +69,9 @@ fn steer(scene: &mut TestScene, entity: Entity, steering: Steering) {
     scene.app.world_mut().entity_mut(entity).insert(steering);
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum DecayCase {
-    NoAi,
+    NoNavigation,
     Frozen,
     Held,
     StillAi,
@@ -85,7 +87,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
     };
     let cases = [
         (
-            DecayCase::NoAi,
+            DecayCase::NoNavigation,
             full,
             MoveInput {
                 sideways: 0.5 * DECAY,
@@ -114,14 +116,14 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
             .query_filtered::<Entity, With<MobAiState<StillAi>>>()
             .single(world)
             .expect("the scene has one mob with an AI");
+        if case == DecayCase::NoNavigation {
+            world.entity_mut(mob).remove::<Navigation>();
+        }
         world.entity_mut(mob).insert(Steering {
             input: start,
             ..Steering::default()
         });
         match case {
-            DecayCase::NoAi => {
-                world.entity_mut(mob).remove::<MobAiState<StillAi>>();
-            }
             DecayCase::Frozen => {
                 let mut pace = TickPace::new(20);
                 pace.edit(PaceEdit::Freeze);
@@ -131,7 +133,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
             DecayCase::Held => {
                 world.entity_mut(mob).insert(MotionHold);
             }
-            DecayCase::StillAi => {}
+            DecayCase::NoNavigation | DecayCase::StillAi => {}
         }
         scene.step();
         let steering = scene
@@ -366,7 +368,7 @@ fn a_spawn_request_whose_type_has_no_type_data_makes_no_mob_and_takes_no_id() {
         .world_mut()
         .resource_mut::<CellEntityIds>()
         .add(ids);
-    for (entity_type, uuid) in [(EntityType::Zombie, 4), (EntityType::Pig, 5)] {
+    for (entity_type, uuid) in [(EntityType::Ghast, 4), (EntityType::Pig, 5)] {
         scene.app.world_mut().write_message(MobSpawnRequest {
             entity_type,
             position: DVec3::new(5.5, f64::from(FLOOR), 5.5),
@@ -384,6 +386,70 @@ fn a_spawn_request_whose_type_has_no_type_data_makes_no_mob_and_takes_no_id() {
         .map(|(key, &entity_type, id)| (key.as_u128(), entity_type, id.0))
         .collect();
     assert_eq!(spawned, [(5, EntityType::Pig, EntityId(100))]);
+}
+
+#[test]
+fn trk_dev_001_the_first_setup_gives_a_land_mob_at_most_the_left_hand() {
+    const MOBS: u128 = 100;
+    let kinds = [
+        (EntityType::Zombie, false),
+        (EntityType::Husk, false),
+        (EntityType::Drowned, false),
+        (EntityType::Skeleton, false),
+        (EntityType::Stray, false),
+        (EntityType::Spider, false),
+        (EntityType::CaveSpider, false),
+        (EntityType::Creeper, false),
+        (EntityType::IronGolem, false),
+        (EntityType::Mooshroom, true),
+        (EntityType::PolarBear, true),
+        (EntityType::Villager, true),
+        (EntityType::Cat, true),
+        (EntityType::Wolf, true),
+        (EntityType::Frog, true),
+    ];
+    for (entity_type, takes_the_left_hand) in kinds {
+        let mut scene = TestScene::new(1, 0, 0, 1);
+        let ids = EntityIdRange::starting_at(100).expect("the range fits");
+        scene
+            .app
+            .world_mut()
+            .resource_mut::<CellEntityIds>()
+            .add(ids);
+        for uuid in 0..MOBS {
+            scene.app.world_mut().write_message(MobSpawnRequest {
+                entity_type,
+                position: DVec3::new(5.5, f64::from(FLOOR), 5.5),
+                uuid,
+                setup: SpawnSetup::First,
+                extras: MobExtras::default(),
+            });
+        }
+        scene.step();
+
+        let world = scene.app.world_mut();
+        let looks: Vec<MobLooks> = world
+            .query::<&Mob>()
+            .iter(world)
+            .map(|mob| mob.looks.clone())
+            .collect();
+        assert_eq!(looks.len() as u128, MOBS, "{entity_type:?}");
+        let left = MobLooks {
+            left_handed: true,
+            ..MobLooks::default()
+        };
+        assert_eq!(
+            looks.contains(&left),
+            takes_the_left_hand,
+            "{entity_type:?}"
+        );
+        assert!(
+            looks
+                .iter()
+                .all(|looks| *looks == left || *looks == MobLooks::default()),
+            "{entity_type:?} has the default form"
+        );
+    }
 }
 
 #[test]

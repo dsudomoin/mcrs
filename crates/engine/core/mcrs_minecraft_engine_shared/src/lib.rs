@@ -9,6 +9,7 @@ mod inbound;
 mod ops;
 mod persisted_registry;
 mod player_entered_world;
+mod replicated;
 mod server_edit;
 mod spawn_position;
 mod tile_events;
@@ -31,10 +32,11 @@ pub use persisted_registry::{
     PersistedRegistrationError, PersistedRegistry, PersistedSnapshot,
 };
 pub use player_entered_world::PlayerEnteredWorld;
+pub use replicated::{Replicated, Visibility};
 pub use server_edit::{
     ServerEdit, Weather, apply_edit, change_difficulty, ticking_state, ticking_step,
     weather_packets,
 };
 pub use spawn_position::{SavedSpawn, SpawnOverride};
-pub use tile_events::TileEvents;
+pub use tile_events::{PlayerTiles, TileEvents};
 pub use wall_clock_start::WallClockStart;

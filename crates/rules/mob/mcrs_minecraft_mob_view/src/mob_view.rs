@@ -60,6 +60,18 @@ pub enum DamageCause {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Progress {
     #[default]
-    Ended,
+    Idle,
     Running,
+    Arrived,
+    Unreachable(PathFailure),
+    Stuck,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum PathFailure {
+    NoWay,
+    SearchLimit,
+    TargetGone,
+    ColumnNotLoaded,
 }

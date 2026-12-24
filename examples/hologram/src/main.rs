@@ -1,4 +1,6 @@
+mod clicks;
 mod hologram_plugin;
+mod turret;
 
 use bevy_app::{App, AppExit};
 use bevy_log::LogPlugin;

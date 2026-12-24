@@ -8,6 +8,7 @@ mod player_entries;
 mod pose;
 mod replication_data;
 mod reported_entry;
+mod seen_stacks;
 mod spawn_look;
 mod wire_id;
 
@@ -20,6 +21,7 @@ pub use player_data::{PlayerData, PlayerProfile, PlayerSpawn, Recipients};
 pub use player_entries::PlayerEntries;
 pub use pose::Pose;
 pub use replication_data::ReplicationData;
-pub use reported_entry::ReportedEntry;
+pub use reported_entry::{EntryState, ReportedEntry};
+pub use seen_stacks::SeenStacks;
 pub use spawn_look::SpawnLook;
 pub use wire_id::wire_id;

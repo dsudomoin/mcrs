@@ -16,17 +16,21 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_replication::{
-    MobReport, MobSpawn, MobState, ReplicationData, ReportedEntry, SpawnLook,
+    EntryState, MobReport, MobSpawn, MobState, ReplicationData, ReportedEntry, SpawnLook,
 };
 use mcrs_minecraft_text::IntoText;
 
 use crate::motion::app;
 
-fn tick(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
+pub(crate) fn tick(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
     let world = app.world_mut();
     world.run_schedule(FixedFirst);
     world.run_schedule(FixedUpdate);
-    let deltas = world.resource_mut::<TileEvents>().take();
+    taken(app)
+}
+
+pub(crate) fn taken(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
+    let deltas = app.world_mut().resource_mut::<TileEvents>().take();
     deltas
         .tiles
         .into_iter()
@@ -35,9 +39,10 @@ fn tick(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
         .collect()
 }
 
-fn entry(index: u8, value: MetaDataValue<'static>) -> ReportedEntry {
+pub(crate) fn entry(index: u8, value: MetaDataValue<'static>) -> ReportedEntry {
     ReportedEntry {
         entry: MetadataEntry { index, value },
+        state: EntryState::Set,
         restart: false,
     }
 }

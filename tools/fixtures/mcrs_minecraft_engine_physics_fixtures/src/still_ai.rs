@@ -26,6 +26,7 @@ impl MobAi for StillAi {
     }
 }
 
-pub(crate) fn still_ai(entity_type: EntityType) -> Option<StillAi> {
+#[must_use]
+pub fn still_ai(entity_type: EntityType) -> Option<StillAi> {
     HeadLimits::of(entity_type).map(|_| StillAi)
 }

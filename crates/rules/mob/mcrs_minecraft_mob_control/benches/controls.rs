@@ -16,11 +16,15 @@ use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
-use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::LookIntent;
-use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_mob_view::PathOrder;
+use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_path::Node;
+use mcrs_minecraft_path::Path;
+use mcrs_voxel::BlockPos;
 
 const MOBS: u32 = 50_000;
 const PIG_LOOK: LookDefaults = LookDefaults {
@@ -30,6 +34,7 @@ const PIG_LOOK: LookDefaults = LookDefaults {
 
 struct Mob {
     control: MobControl,
+    navigation: Navigation,
     input: ControlInput,
     gait: GaitState,
 }
@@ -42,30 +47,19 @@ fn mobs() -> Vec<Mob> {
                 0.0,
                 f64::from(index / 250) * 4.0 + 0.5,
             );
+            let target = BlockPos::from(position + DVec3::new(8.0, 0.0, 3.0));
             let mut control = MobControl::default();
-            let intents = match index % 3 {
-                0 => Intents {
-                    path: Some(PathIntent::Walk {
-                        target: DVec3::new(position.x + 8.0, 0.0, position.z + 3.0),
-                        speed_modifier: 1.0,
-                    }),
-                    ..Intents::default()
-                },
-                1 => Intents {
-                    look: Some(LookIntent::Around { cos: 0.6, sin: 0.8 }),
-                    ..Intents::default()
-                },
-                _ => Intents {
-                    look: Some(LookIntent::At {
-                        point: DVec3::new(position.x - 3.0, 1.6, position.z + 2.0),
-                        turn_speed: Some(10.0),
-                        pitch_limit: Some(40.0),
-                        hold: u8::MAX,
-                    }),
-                    ..Intents::default()
-                },
-            };
-            control.apply(&intents, position);
+            let mut navigation = Navigation::default();
+            match index % 3 {
+                0 => navigation.go(PathOrder::to(PathTarget::Block(target))),
+                1 => control.look(&LookIntent::Around { cos: 0.6, sin: 0.8 }),
+                _ => control.look(&LookIntent::At {
+                    point: DVec3::new(position.x - 3.0, 1.6, position.z + 2.0),
+                    turn_speed: Some(10.0),
+                    pitch_limit: Some(40.0),
+                    hold: u8::MAX,
+                }),
+            }
             let input = ControlInput {
                 tick: 0,
                 position,
@@ -82,8 +76,14 @@ fn mobs() -> Vec<Mob> {
                 movement_speed: 0.25,
                 feet_block_top: None,
             };
+            navigation.begin_tick(position, &[], 0);
+            let mut route = Path::default();
+            route.nodes.push(Node::new(target));
+            route.target = target;
+            navigation.accept(Some(&mut route), &input, |_| false, |_| false);
             Mob {
                 control,
+                navigation,
                 input,
                 gait: GaitState::default(),
             }
@@ -94,10 +94,15 @@ fn mobs() -> Vec<Mob> {
 fn tick(mobs: &mut [Mob], outputs: &mut Vec<ControlOutput>, ends: &mut Vec<DVec3>) -> Duration {
     let start = Instant::now();
     outputs.clear();
-    outputs.extend(
-        mobs.iter_mut()
-            .map(|mob| mob.control.before_travel(&mob.input, &PIG_LOOK)),
-    );
+    outputs.extend(mobs.iter_mut().map(|mob| {
+        mob.control.before_travel(
+            &mut mob.navigation,
+            &mob.input,
+            &PIG_LOOK,
+            |_| false,
+            |_| None,
+        )
+    }));
     let mut timed = start.elapsed();
     ends.clear();
     for (mob, output) in mobs.iter_mut().zip(outputs.iter()) {

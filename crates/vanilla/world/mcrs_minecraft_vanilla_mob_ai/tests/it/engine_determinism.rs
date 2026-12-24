@@ -21,11 +21,11 @@ use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+use mcrs_minecraft_engine_mob_navigation::PathBudget;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -61,7 +61,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 16_873_991_375_526_666_677;
+const SHORT_GOLDEN: u64 = 11_539_788_055_081_149_602;
 
 fn pig_goals(entity_type: EntityType) -> Option<PigGoals> {
     (entity_type == EntityType::Pig).then(PigGoals::default)
@@ -101,7 +101,7 @@ impl MobAi for Watched {
             in_panic: turn.view.flags.contains(MobFlags::IN_PANIC),
             path: turn.view.path,
             damage_tick: turn.view.damage.map(|damage| damage.tick),
-            walk: matches!(intents.path, Some(PathIntent::Walk { .. })),
+            walk: matches!(intents.path, Some(PathIntent::Go(_))),
             panic: intents.panic,
         });
     }
@@ -158,7 +158,6 @@ impl Run {
             .add_plugins(MobAiPlugin::new(ai_for, PANIC_CAUSES));
         let world = scene.app.world_mut();
         world.insert_resource(AiPanicCauses::<A>::new([CACTUS]));
-        world.insert_resource(AiDriver::new(ai_for));
         world.insert_resource(WorldSeed(42));
         world.insert_resource(GameTime(game_time));
         world.spawn((
@@ -373,8 +372,6 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
         .app
         .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
         .add_plugins(MobAiPlugin::new(second_ai, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(watched))
-        .insert_resource(AiDriver::new(second_ai))
         .insert_resource(WorldSeed(42))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, false);
@@ -404,7 +401,6 @@ fn a_host_without_a_world_seed_still_thinks() {
     scene
         .app
         .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(watched))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, false);
     for tick in 1..=3 {
@@ -422,7 +418,6 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
     scene
         .app
         .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(watched))
         .insert_resource(WorldSeed(42))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, true);
@@ -556,7 +551,7 @@ fn assert_each_pig_that_starts_to_panic_moves(
                 .is_some_and(|next| next.tick <= HIT_TICK + 4 && next.path == Progress::Running);
             if at.tick > HIT_TICK + 2
                 || at.in_panic
-                || at.path != Progress::Ended
+                || at.path == Progress::Running
                 || at.panic != Some(Panic::Panicking)
                 || !at.walk
                 || !has_path
@@ -581,6 +576,9 @@ fn a_hit_pig_panics_and_moves_at_its_next_evaluation_and_calms_down_when_the_rec
     use_threads(1);
     let order: Vec<u32> = (0..1_000).collect();
     let mut run = Run::starting_at(&order, 1, watched);
+    run.scene.app.insert_resource(PathBudget {
+        nodes_per_tick: usize::MAX,
+    });
     run.all_pigs();
     let pigs = run.struck.len();
     let mut history = vec![run.samples()];
@@ -630,7 +628,7 @@ fn a_hit_pig_panics_and_moves_at_its_next_evaluation_and_calms_down_when_the_rec
             let followed = before.path == Progress::Running || before.walk;
             if !(HIT_TICK + 1..=HIT_TICK + 38).contains(&at.tick)
                 || !at.in_panic
-                || at.path != Progress::Ended
+                || at.path == Progress::Running
                 || !followed
             {
                 continue;

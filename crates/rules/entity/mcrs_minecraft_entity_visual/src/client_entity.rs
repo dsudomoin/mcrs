@@ -1,13 +1,12 @@
 use mcrs_minecraft_entity_kind::{BabyScale, ClientMotion, EntitySize, UpdateInterval, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_pose::{Dimensions, Pose};
+use mcrs_minecraft_pose::Dimensions;
 use uuid::Uuid;
 
+use crate::seat::{baby_box, buried_warden};
 use crate::synced_data::{BodyData, SyncedData};
 
 const INTERACTION_EYE_FACTOR: f32 = 0.85;
-
-const BURIED_WARDEN_HEIGHT: f32 = 1.0;
 
 #[cfg_attr(
     feature = "bevy",
@@ -57,13 +56,13 @@ impl ClientEntity {
             if let Some(buried) = buried_warden(self.kind, data.pose) {
                 return Some(buried);
             }
-            let scale = if data.baby {
-                BabyScale::of(self.kind).0
+            if data.baby {
+                let (width, height) = baby_box(self.kind);
+                Dimensions::scalable(width, height)
+                    .with_eye_height(size.eye_height * BabyScale::of(self.kind).0)
             } else {
-                1.0
-            };
-            Dimensions::scalable(size.width * scale, size.height * scale)
-                .with_eye_height(size.eye_height * scale)
+                Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height)
+            }
         } else {
             return None;
         };
@@ -84,9 +83,4 @@ impl ClientEntity {
         self.dimensions(data)
             .map_or(0.0, |dimensions| f64::from(dimensions.height))
     }
-}
-
-pub(crate) fn buried_warden(kind: EntityType, pose: Pose) -> Option<Dimensions> {
-    (kind == EntityType::Warden && matches!(pose, Pose::Digging | Pose::Emerging))
-        .then(|| Dimensions::fixed(EntitySize::of(kind).width, BURIED_WARDEN_HEIGHT))
 }
